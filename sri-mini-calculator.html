@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>SRI 太阳反射指数计算器</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-sub: #f8fafc;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.15);
+      --text: #0f172a;
+      --text-2: #475569;
+      --text-3: #94a3b8;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.10);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.10);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: var(--font-sans);
+      background: #e9edf3;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* 小程序手机壳容器 */
+    .app {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+      padding-bottom: 28px;
+    }
+
+    /* 顶部栏 */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .navbar-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+    }
+    .nav-tag {
+      font-size: 11px;
+      color: var(--text-2);
+      background: var(--bg);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 模式切换分段条 */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 8px 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    /* 核心结果卡片 */
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .hero-label {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 500;
+    }
+    .hero-value {
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .hero-unit {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-3);
+      margin-left: 4px;
+    }
+    .grade-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      white-space: nowrap;
+    }
+    .grade-badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .grade-badge.accent { background: var(--accent-soft); color: var(--accent); }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .m-item .m-lbl { font-size: 11px; color: var(--text-3); }
+    .m-item .m-val { font-size: 15px; font-weight: 600; margin-top: 2px; color: var(--text); }
+
+    /* 通用卡片 */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .card-sub {
+      font-size: 11px;
+      color: var(--text-3);
+    }
+
+    /* 滑块控件 */
+    .ctrl-group { margin-bottom: 14px; }
+    .ctrl-group:last-child { margin-bottom: 0; }
+    .ctrl-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .ctrl-label { font-size: 13px; color: var(--text-2); font-weight: 500; }
+    .num-box {
+      width: 78px;
+      padding: 5px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-sub);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text);
+      outline: none;
+    }
+    .num-box:focus { border-color: var(--accent); background: #fff; }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* 快捷预设芯片 */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .chip {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-sub);
+      color: var(--text-2);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover, .chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* 风速三段选择 */
+    .wind-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+    .wind-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-sub);
+      border-radius: var(--radius-sm);
+      padding: 7px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wind-btn .w-t { font-size: 12px; font-weight: 600; color: var(--text); }
+    .wind-btn .w-s { font-size: 10px; color: var(--text-3); margin-top: 2px; }
+    .wind-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .wind-btn.active .w-t { color: var(--accent); }
+
+    /* 2D 热力图 */
+    .heatmap-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      touch-action: none;
+    }
+    #sriCanvas {
+      width: 100%;
+      height: 220px;
+      display: block;
+      cursor: crosshair;
+    }
+    .legend-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 8px;
+    }
+    .legend-grad {
+      flex: 1;
+      height: 6px;
+      margin: 0 10px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #1e293b 0%, #dc2626 25%, #f59e0b 52%, #10b981 78%, #0284c7 100%);
+    }
+
+    /* 底部操作按钮 */
+    .btn-primary {
+      width: 100%;
+      border: none;
+      background: var(--text);
+      color: #fff;
+      padding: 13px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:active { opacity: 0.85; }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .note-foot {
+      font-size: 11px;
+      color: var(--text-3);
+      text-align: center;
+      line-height: 1.6;
+      padding: 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="navbar">
+      <div class="navbar-title">
+        <span class="dot"></span>
+        <span>SRI 太阳反射指数计算器</span>
+      </div>
+      <span class="nav-tag">迭代法 · 离线版</span>
+    </header>
+
+    <main class="content">
+      <!-- 双模式切换 -->
+      <div class="segmented">
+        <button class="active" id="btnModeFwd" onclick="setMode('fwd')">正向计算 (算 SRI)</button>
+        <button id="btnModeRev" onclick="setMode('rev')">目标反推 (求反射比)</button>
+      </div>
+
+      <!-- 核心结果展示卡 -->
+      <section class="hero-card">
+        <div class="hero-top">
+          <div>
+            <div class="hero-label" id="heroLabel">太阳辐射反射指数 (SRI)</div>
+            <div class="hero-value mono">
+              <span id="heroVal">--</span><span class="hero-unit" id="heroUnit"></span>
+            </div>
+          </div>
+          <span class="grade-badge" id="gradeBadge">计算中</span>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="m-item">
+            <div class="m-lbl">稳态表面温度</div>
+            <div class="m-val mono" id="metTs">-- ℃</div>
+          </div>
+          <div class="m-item">
+            <div class="m-lbl">较标准黑面降温</div>
+            <div class="m-val mono" id="metDrop" style="color:var(--ok);">-- ℃</div>
+          </div>
+          <div class="m-item">
+            <div class="m-lbl">绿建平屋面(≥78)</div>
+            <div class="m-val" id="metPass">--</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 参数输入卡 -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title" id="inputCardTitle">涂料光学参数</span>
+          <span class="card-sub">支持拖动或直接输入</span>
+        </div>
+
+        <!-- 正向模式：反射比 -->
+        <div class="ctrl-group" id="groupRho">
+          <div class="ctrl-header">
+            <span class="ctrl-label">太阳光反射比 ρ</span>
+            <input type="number" id="rhoNum" class="num-box mono" min="0.00" max="0.99" step="0.01" value="0.82" oninput="syncRho(this.value)" />
+          </div>
+          <input type="range" id="rhoRange" min="0.00" max="0.99" step="0.01" value="0.82" oninput="syncRho(this.value)" />
+        </div>
+
+        <!-- 反推模式：目标 SRI -->
+        <div class="ctrl-group" id="groupTargetSri" style="display:none;">
+          <div class="ctrl-header">
+            <span class="ctrl-label">目标 SRI 指数</span>
+            <input type="number" id="targetSriNum" class="num-box mono" min="0" max="125" step="1" value="78" oninput="syncTargetSri(this.value)" />
+          </div>
+          <input type="range" id="targetSriRange" min="0" max="125" step="1" value="78" oninput="syncTargetSri(this.value)" />
+        </div>
+
+        <!-- 公共参数：发射率 -->
+        <div class="ctrl-group">
+          <div class="ctrl-header">
+            <span class="ctrl-label">半球发射率 ε</span>
+            <input type="number" id="epsNum" class="num-box mono" min="0.05" max="0.99" step="0.01" value="0.90" oninput="syncEps(this.value)" />
+          </div>
+          <input type="range" id="epsRange" min="0.05" max="0.99" step="0.01" value="0.90" oninput="syncEps(this.value)" />
+        </div>
+
+        <!-- 快捷预设 -->
+        <div class="ctrl-group" id="presetWrap" style="margin-top:12px;">
+          <div class="ctrl-label" style="font-size:12px;margin-bottom:7px;">常用涂料快捷预设</div>
+          <div class="chips">
+            <button class="chip" onclick="applyPreset(0.92, 0.94, this)">辐射制冷超白</button>
+            <button class="chip active" onclick="applyPreset(0.82, 0.90, this)">高反射隔热白漆</button>
+            <button class="chip" onclick="applyPreset(0.65, 0.88, this)">浅灰外墙隔热</button>
+            <button class="chip" onclick="applyPreset(0.30, 0.85, this)">普通深灰外墙</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2D 热力等高线图 -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">SRI 二维热力分布图</span>
+          <span class="card-sub">点击/拖动图面可实时选点</span>
+        </div>
+        <div class="heatmap-wrap">
+          <canvas id="sriCanvas"></canvas>
+        </div>
+        <div class="legend-bar mono">
+          <span>0</span>
+          <div class="legend-grad"></div>
+          <span>115+</span>
+        </div>
+      </section>
+
+      <!-- 风速工况 -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">对流换热风速工况</span>
+          <span class="card-sub">标准默认中风速</span>
+        </div>
+        <div class="wind-seg">
+          <div class="wind-btn" onclick="setWind(5, this)">
+            <div class="w-t">低风速</div>
+            <div class="w-s mono">h=5 (0~2 m/s)</div>
+          </div>
+          <div class="wind-btn active" onclick="setWind(12, this)">
+            <div class="w-t">中风速</div>
+            <div class="w-s mono">h=12 (2~6 m/s)</div>
+          </div>
+          <div class="wind-btn" onclick="setWind(30, this)">
+            <div class="w-t">高风速</div>
+            <div class="w-s mono">h=30 (6~10 m/s)</div>
+          </div>
+        </div>
+      </section>
+
+      <button class="btn-primary" onclick="copyResult()">一键复制测算结果（发微信）</button>
+
+      <p class="note-foot">
+        基准工况：太阳辐照度 1000 W/m² · 环境温度 36.85℃ · 天空温度 26.85℃<br/>
+        标准黑面 (ρ=0.05, ε=0.90) SRI=0 ｜ 标准白面 (ρ=0.80, ε=0.90) SRI=100
+      </p>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">已复制到剪贴板</div>
+
+  <script>
+    // ================= 1. 稳态热平衡迭代核心算法 =================
+    const SIGMA = 5.6697e-8;
+    const I_SOLAR = 1000.0;
+    const T_AMB = 310.0;  // 36.85 °C
+    const T_SKY = 300.0;  // 26.85 °C
+
+    let mode = "fwd"; // 'fwd' | 'rev'
+    let hc = 12.0;
+    let curRho = 0.82;
+    let curEps = 0.90;
+    let targetSri = 78;
+    let lastState = {};
+
+    // Newton-Raphson 求解表面稳态温度 Ts (K)
+    function solveSurfaceTemp(rho, eps, h) {
+      const alphaI = (1 - rho) * I_SOLAR;
+      const sky4 = Math.pow(T_SKY, 4);
+      let T = 325.0;
+      for (let i = 0; i < 16; i++) {
+        const T3 = T * T * T;
+        const T4 = T3 * T;
+        const f = eps * SIGMA * (T4 - sky4) + h * (T - T_AMB) - alphaI;
+        const df = 4 * eps * SIGMA * T3 + h;
+        const nextT = T - f / df;
+        if (Math.abs(nextT - T) < 1e-6) return nextT;
+        T = nextT;
+      }
+      return T;
+    }
+
+    function calcSRI(rho, eps, h) {
+      const Tb = solveSurfaceTemp(0.05, 0.90, h);
+      const Tw = solveSurfaceTemp(0.80, 0.90, h);
+      const Ts = solveSurfaceTemp(rho, eps, h);
+      const sri = 100.0 * (Tb - Ts) / (Tb - Tw);
+      return { sri, Ts, Tb, Tw };
+    }
+
+    // 解析反推：已知目标 SRI 和发射率 eps，精确求解所需最低反射比 rho
+    function solveRhoForSRI(sriGoal, eps, h) {
+      const Tb = solveSurfaceTemp(0.05, 0.90, h);
+      const Tw = solveSurfaceTemp(0.80, 0.90, h);
+      const Ts = Tb - (sriGoal / 100.0) * (Tb - Tw);
+      const qOut = eps * SIGMA * (Math.pow(Ts, 4) - Math.pow(T_SKY, 4)) + h * (Ts - T_AMB);
+      const rhoReq = 1.0 - qOut / I_SOLAR;
+      return { rhoReq, Ts, Tb, Tw };
+    }
+
+    // ================= 2. 交互控制 =================
+    function setMode(m) {
+      mode = m;
+      document.getElementById("btnModeFwd").classList.toggle("active", m === "fwd");
+      document.getElementById("btnModeRev").classList.toggle("active", m === "rev");
+      document.getElementById("groupRho").style.display = m === "fwd" ? "block" : "none";
+      document.getElementById("groupTargetSri").style.display = m === "rev" ? "block" : "none";
+      document.getElementById("presetWrap").style.display = m === "fwd" ? "block" : "none";
+      document.getElementById("inputCardTitle").textContent = m === "fwd" ? "涂料光学参数" : "目标 SRI 与发射率";
+      update();
+    }
+
+    function syncRho(val) {
+      curRho = Math.min(0.99, Math.max(0.0, parseFloat(val) || 0));
+      document.getElementById("rhoNum").value = curRho;
+      document.getElementById("rhoRange").value = curRho;
+      clearChipActive();
+      update();
+    }
+
+    function syncEps(val) {
+      curEps = Math.min(0.99, Math.max(0.05, parseFloat(val) || 0.05));
+      document.getElementById("epsNum").value = curEps;
+      document.getElementById("epsRange").value = curEps;
+      clearChipActive();
+      update();
+    }
+
+    function syncTargetSri(val) {
+      targetSri = Math.min(125, Math.max(0, parseFloat(val) || 0));
+      document.getElementById("targetSriNum").value = targetSri;
+      document.getElementById("targetSriRange").value = targetSri;
+      update();
+    }
+
+    function applyPreset(rho, eps, el) {
+      curRho = rho; curEps = eps;
+      document.getElementById("rhoNum").value = rho;
+      document.getElementById("rhoRange").value = rho;
+      document.getElementById("epsNum").value = eps;
+      document.getElementById("epsRange").value = eps;
+      clearChipActive();
+      if (el) el.classList.add("active");
+      update();
+    }
+
+    function clearChipActive() {
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+    }
+
+    function setWind(h, el) {
+      hc = h;
+      document.querySelectorAll(".wind-btn").forEach(b => b.classList.remove("active"));
+      if (el) el.classList.add("active");
+      renderHeatmapBase();
+      update();
+    }
+
+    // ================= 3. 核心刷新 =================
+    function update() {
+      const heroLabel = document.getElementById("heroLabel");
+      const heroVal = document.getElementById("heroVal");
+      const heroUnit = document.getElementById("heroUnit");
+      const badge = document.getElementById("gradeBadge");
+
+      let displaySri, displayRho, Ts, Tb;
+
+      if (mode === "fwd") {
+        const res = calcSRI(curRho, curEps, hc);
+        displaySri = res.sri;
+        displayRho = curRho;
+        Ts = res.Ts; Tb = res.Tb;
+
+        heroLabel.textContent = "太阳辐射反射指数 (SRI)";
+        heroVal.textContent = displaySri.toFixed(1);
+        heroUnit.textContent = "";
+      } else {
+        const res = solveRhoForSRI(targetSri, curEps, hc);
+        displaySri = targetSri;
+        displayRho = res.rhoReq;
+        Ts = res.Ts; Tb = res.Tb;
+
+        heroLabel.textContent = `达到 SRI=${targetSri} 所需最低反射比 ρ`;
+        if (displayRho > 1.0) {
+          heroVal.textContent = "不可达";
+          heroUnit.textContent = "";
+        } else {
+          heroVal.textContent = Math.max(0, displayRho).toFixed(3);
+          heroUnit.textContent = "";
+        }
+      }
+
+      // 等级标签
+      if (mode === "rev" && displayRho > 1.0) {
+        badge.textContent = "需提高发射率 ε";
+        badge.className = "grade-badge warn";
+      } else if (displaySri >= 100) {
+        badge.textContent = "超白辐射制冷级";
+        badge.className = "grade-badge accent";
+      } else if (displaySri >= 78) {
+        badge.textContent = "优异 · 满足平屋面";
+        badge.className = "grade-badge";
+      } else if (displaySri >= 29) {
+        badge.textContent = "良好 · 满足坡屋面";
+        badge.className = "grade-badge warn";
+      } else {
+        badge.textContent = "常规低反射面";
+        badge.className = "grade-badge warn";
+      }
+
+      const tsC = Ts - 273.15;
+      const dropC = Tb - Ts;
+      document.getElementById("metTs").textContent = tsC.toFixed(1) + " ℃";
+      document.getElementById("metDrop").textContent = "-" + dropC.toFixed(1) + " ℃";
+      const passEl = document.getElementById("metPass");
+      if (displaySri >= 78 && !(mode === "rev" && displayRho > 1.0)) {
+        passEl.textContent = "达标 ✓";
+        passEl.style.color = "var(--ok)";
+      } else {
+        passEl.textContent = "未达标";
+        passEl.style.color = "var(--warn)";
+      }
+
+      lastState = { mode, rho: displayRho, eps: curEps, sri: displaySri, tsC, dropC, hc };
+      drawHeatmapOverlay(Math.min(1, Math.max(0, displayRho)), curEps, displaySri);
+    }
+
+    // ================= 4. 原生 Canvas 2D SRI 热力图与等高线 =================
+    const canvas = document.getElementById("sriCanvas");
+    const ctx = canvas.getContext("2d");
+    let baseImageData = null;
+
+    function sriToRGB(v) {
+      const t = Math.min(1, Math.max(0, v / 115));
+      const stops = [
+        [0.00, [30, 41, 59]],
+        [0.25, [220, 38, 38]],
+        [0.52, [245, 158, 11]],
+        [0.78, [16, 185, 129]],
+        [1.00, [2, 132, 199]]
+      ];
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (t >= stops[i][0] && t <= stops[i + 1][0]) {
+          const f = (t - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
+          const c0 = stops[i][1], c1 = stops[i + 1][1];
+          return [
+            Math.round(c0[0] + (c1[0] - c0[0]) * f),
+            Math.round(c0[1] + (c1[1] - c0[1]) * f),
+            Math.round(c0[2] + (c1[2] - c0[2]) * f)
+          ];
+        }
+      }
+      return [2, 132, 199];
+    }
+
+    function renderHeatmapBase() {
+      const w = canvas.width = canvas.clientWidth * (window.devicePixelRatio || 1);
+      const h = canvas.height = canvas.clientHeight * (window.devicePixelRatio || 1);
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+
+      const Tb = solveSurfaceTemp(0.05, 0.90, hc);
+      const Tw = solveSurfaceTemp(0.80, 0.90, hc);
+
+      // 降采样渲染热力底图以保证移动端秒开
+      const step = 2;
+      for (let py = 0; py < h; py += step) {
+        const eps = Math.max(0.05, 1.0 - (py / h) * 0.95);
+        for (let px = 0; px < w; px += step) {
+          const rho = px / w;
+          const Ts = solveSurfaceTemp(rho, eps, hc);
+          const sri = 100.0 * (Tb - Ts) / (Tb - Tw);
+          let [r, g, b] = sriToRGB(sri);
+
+          // 绘制 50 / 78 / 100 三条等值线高亮
+          if (Math.abs(sri - 78) < 0.7 || Math.abs(sri - 100) < 0.7 || Math.abs(sri - 50) < 0.7) {
+            r = Math.min(255, r + 90);
+            g = Math.min(255, g + 90);
+            b = Math.min(255, b + 90);
+          }
+
+          for (let dy = 0; dy < step && py + dy < h; dy++) {
+            for (let dx = 0; dx < step && px + dx < w; dx++) {
+              const idx = ((py + dy) * w + (px + dx)) * 4;
+              data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+            }
+          }
+        }
+      }
+      baseImageData = img;
+    }
+
+    function drawHeatmapOverlay(rho, eps, sri) {
+      if (!baseImageData) renderHeatmapBase();
+      ctx.putImageData(baseImageData, 0, 0);
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width, h = canvas.height;
+      const x = rho * w;
+      const y = ((1.0 - eps) / 0.95) * h;
+
+      // 坐标轴微弱标注
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      ctx.font = `${10 * dpr}px sans-serif`;
+      ctx.fillText("发射率 ε ↑", 8 * dpr, 15 * dpr);
+      ctx.fillText("反射比 ρ →", w - 58 * dpr, h - 8 * dpr);
+
+      // 十字准星
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 1 * dpr;
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x, h);
+      ctx.moveTo(0, y); ctx.lineTo(w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 当前点圆环
+      ctx.beginPath();
+      ctx.arc(x, y, 6 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.strokeStyle = "#0f172a";
+      ctx.stroke();
+    }
+
+    // 支持在热力图上点击/拖动选点
+    let dragging = false;
+    function pickFromCanvas(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const rx = Math.min(0.99, Math.max(0, (clientX - rect.left) / rect.width));
+      const ry = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+      const eps = Math.min(0.99, Math.max(0.05, 1.0 - ry * 0.95));
+
+      if (mode !== "fwd") setMode("fwd");
+      curRho = +rx.toFixed(2);
+      curEps = +eps.toFixed(2);
+      document.getElementById("rhoNum").value = curRho;
+      document.getElementById("rhoRange").value = curRho;
+      document.getElementById("epsNum").value = curEps;
+      document.getElementById("epsRange").value = curEps;
+      clearChipActive();
+      update();
+    }
+    canvas.addEventListener("mousedown", e => { dragging = true; pickFromCanvas(e); });
+    window.addEventListener("mousemove", e => { if (dragging) pickFromCanvas(e); });
+    window.addEventListener("mouseup", () => dragging = false);
+    canvas.addEventListener("touchstart", e => { dragging = true; pickFromCanvas(e); }, { passive: true });
+    canvas.addEventListener("touchmove", e => { if (dragging) pickFromCanvas(e); }, { passive: true });
+    window.addEventListener("touchend", () => dragging = false);
+
+    // ================= 5. 一键复制结果 =================
+    function copyResult() {
+      const s = lastState;
+      const windTxt = s.hc === 5 ? "低风速(h=5)" : s.hc === 30 ? "高风速(h=30)" : "中风速(h=12)";
+      const text = [
+        "【SRI 太阳反射指数测算结果】",
+        `太阳光反射比 ρ：${s.rho > 1 ? "不可达" : s.rho.toFixed(3)}`,
+        `半球发射率 ε：${s.eps.toFixed(2)}`,
+        `计算 SRI 指数：${s.sri.toFixed(1)}`,
+        `稳态表面温度：${s.tsC.toFixed(1)} ℃（较黑面降温 ${s.dropC.toFixed(1)} ℃）`,
+        `风速工况：${windTxt} ｜ 平屋面(≥78)：${s.sri >= 78 ? "达标" : "未达标"}`
+      ].join("\n");
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(showToast).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(str) {
+      const ta = document.createElement("textarea");
+      ta.value = str; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+      showToast();
+    }
+    function showToast() {
+      const t = document.getElementById("toast");
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    window.addEventListener("resize", () => { renderHeatmapBase(); update(); });
+
+    // 初始化
+    renderHeatmapBase();
+    update();
+  </script>
+</body>
+</html>
